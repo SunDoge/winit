@@ -16,11 +16,10 @@ use super::ActiveEventLoop;
 use crate::window::Handles;
 use crate::window::common::WindowCommon;
 use crate::window::state::WindowType;
-use crate::{NonNull, c_void};
 
 #[derive(Debug)]
 pub struct Dialog {
-    common: WindowCommon,
+    pub(crate) common: WindowCommon,
 }
 
 impl Dialog {
@@ -103,10 +102,6 @@ impl Dialog {
                 },
             },
         }))
-    }
-
-    pub(crate) fn xdg_toplevel(&self) -> Option<NonNull<c_void>> {
-        self.common.xdg_toplevel()
     }
 }
 

@@ -38,6 +38,11 @@ with it, the migration guide should be added below the entry, like:
 The migration guide could reference other migration examples in the current
 changelog entry.
 
+### Added
+
+- On Wayland, add `WindowExtWayland::supports_buffer_crop` and
+  `WindowExtWayland::set_buffer_crop` to display part of a larger buffer.
+
 ### Changed
 
 - Bump MSRV from `1.86` to `1.88`.

@@ -26,7 +26,7 @@ use crate::window::{Handles, finish_window_setup};
 
 #[derive(Debug)]
 pub struct Popup {
-    common: WindowCommon,
+    pub(crate) common: WindowCommon,
 }
 
 impl Popup {

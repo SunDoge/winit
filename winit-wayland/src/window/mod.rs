@@ -1,8 +1,6 @@
 //! The Wayland window.
 
 use core::fmt;
-use std::ffi::c_void;
-use std::ptr::NonNull;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -345,10 +343,6 @@ impl Window {
         }
 
         Ok((window_state, window_id, window_requests, xdg_activation))
-    }
-
-    pub(crate) fn xdg_toplevel(&self) -> Option<NonNull<c_void>> {
-        self.common.xdg_toplevel()
     }
 }
 

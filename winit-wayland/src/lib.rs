@@ -91,16 +91,81 @@ pub trait EventLoopBuilderExtWayland {
 pub trait WindowExtWayland {
     /// Returns `xdg_toplevel` of the window or [`None`] if the window is X11 window.
     fn xdg_toplevel(&self) -> Option<NonNull<c_void>>;
+
+    /// Whether this window supports [`Self::set_buffer_crop`].
+    ///
+    /// Requires both the Wayland viewporter and fractional scale protocols.
+    fn supports_buffer_crop(&self) -> bool;
+
+    /// Displays the top-left portion of the next buffer, in physical pixels,
+    /// scaled to the surface size. Pass [`None`] to display the entire buffer.
+    ///
+    /// This allows reusing an oversized buffer during interactive resizing.
+    /// The crop takes effect on the next surface commit and persists until
+    /// changed. Set it immediately before presenting, and reset it before
+    /// switching back to a smaller buffer. This does not commit the surface.
+    ///
+    /// The crop must fit inside every buffer committed while it is active.
+    /// Winit cannot check this. An out-of-bounds crop is a fatal Wayland
+    /// protocol error.
+    ///
+    /// Returns `false` without changing the crop if unsupported, if either
+    /// dimension is zero, or if it exceeds the Wayland fixed-point range.
+    #[must_use]
+    fn set_buffer_crop(&self, size: Option<PhysicalSize<u32>>) -> bool;
 }
 
 impl WindowExtWayland for dyn CoreWindow + '_ {
     #[inline]
     fn xdg_toplevel(&self) -> Option<NonNull<c_void>> {
-        if let Some(window) = self.cast_ref::<Window>() {
-            return window.xdg_toplevel();
-        }
-        self.cast_ref::<Dialog>()?.xdg_toplevel()
+        window_common(self)?.xdg_toplevel()
     }
+
+    fn supports_buffer_crop(&self) -> bool {
+        window_common(self)
+            .is_some_and(|window| window.state.lock().unwrap().crop_viewport().is_some())
+    }
+
+    fn set_buffer_crop(&self, size: Option<PhysicalSize<u32>>) -> bool {
+        let Some(window) = window_common(self) else { return false };
+        let state = window.state.lock().unwrap();
+        let Some(viewport) = state.crop_viewport() else { return false };
+        let Some([x, y, width, height]) = crop_source(size) else { return false };
+        viewport.set_source(x, y, width, height);
+        true
+    }
+}
+
+fn window_common(window: &dyn CoreWindow) -> Option<&window::common::WindowCommon> {
+    if let Some(window) = window.cast_ref::<Window>() {
+        return Some(&window.common);
+    }
+    if let Some(dialog) = window.cast_ref::<Dialog>() {
+        return Some(&dialog.common);
+    }
+    window.cast_ref::<Popup>().map(|popup| &popup.common)
+}
+
+fn crop_source(size: Option<PhysicalSize<u32>>) -> Option<[f64; 4]> {
+    let Some(size) = size else { return Some([-1.; 4]) };
+    // wl_fixed_t is signed 24.8.
+    let valid = 1..=(i32::MAX as u32 >> 8);
+    if !valid.contains(&size.width) || !valid.contains(&size.height) {
+        return None;
+    }
+    Some([0., 0., size.width.into(), size.height.into()])
+}
+
+#[test]
+fn buffer_crop_source() {
+    let crop = |w, h| crop_source(Some(PhysicalSize::new(w, h)));
+    assert_eq!(crop_source(None), Some([-1.; 4]));
+    assert_eq!(crop(1920, 1080), Some([0., 0., 1920., 1080.]));
+    assert_eq!(crop(0, 1), None);
+    assert_eq!(crop(1, 0), None);
+    assert!(crop(1, 0x7fffff).is_some());
+    assert_eq!(crop(0x800000, 1), None);
+    assert_eq!(crop(1, u32::MAX), None);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

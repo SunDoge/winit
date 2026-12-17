@@ -868,6 +868,13 @@ impl WindowState {
         self.resize_increments().map(|size| logical_to_physical_rounded(size, self.scale_factor()))
     }
 
+    pub(crate) fn crop_viewport(&self) -> Option<&WpViewport> {
+        // With fractional scaling the buffer scale stays at one, so source
+        // coordinates correspond directly to physical pixels.
+        self.fractional_scale.as_ref()?;
+        self.viewport.as_ref()
+    }
+
     pub fn surface_size_physical(&self) -> PhysicalSize<u32> {
         logical_to_physical_rounded(self.surface_size(), self.scale_factor)
     }
